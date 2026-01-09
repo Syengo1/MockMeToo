@@ -1,26 +1,49 @@
 @import "tailwindcss";
 
+@plugin "tailwindcss-animate";
+
+@theme {
+  /* 1. MOCKME BRAND COLORS (OKLCH or Hex) */
+  /* We define these directly in the theme block */
+  
+  --color-brand-yellow: #ffcc17; 
+  --color-brand-navy: #37416f;   
+  --color-brand-teal: #34b09e;    
+  --color-brand-purple: #8c52ff; 
+
+  /* 2. SYSTEM MAPPING (Shadcn/UI & Semantic usage) */
+  --color-background: #ffffff;
+  --color-foreground: #37416f; /* Navy text */
+
+  --color-primary: #37416f;    /* Navy */
+  --color-primary-foreground: #ffffff;
+
+  --color-secondary: #34b09e;  /* Teal */
+  --color-secondary-foreground: #ffffff;
+
+  --color-accent: #ffcc17;     /* Yellow */
+  --color-accent-foreground: #37416f;
+
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+
+  --color-border: #e2e8f0;
+  --color-input: #e2e8f0;
+  --color-ring: #37416f;
+
+  /* 3. SETTINGS */
+  --radius-sm: 0.3rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.8rem;
+}
+
+/* 4. UTILITY OVERRIDES */
+/* Since Shadcn uses CSS variables like --primary, we map them back for dark mode or specific components if needed */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* shadcn-ui requires these specific var names for its internal logic */
+  --background: 0 0% 100%;
+  --foreground: 229 34% 33%;
+  /* ... mapping other HSL values if strictly using HSL-based shadcn components, 
+     but v4 often handles hex colors directly in the @theme block above. */
 }
