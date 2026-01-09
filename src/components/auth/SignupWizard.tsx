@@ -16,28 +16,16 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { Loader2, CheckCircle, CreditCard } from "lucide-react"
+import { toast } from "sonner" // Better UX
+import { Tables } from "@/types/supabase"
 
-// FALLBACK DATA (Used if no props are provided)
-const DEFAULT_SUBJECTS = [
-  { id: "math", name: "Mathematics", icon: "📐" },
-  { id: "physics", name: "Physics", icon: "⚡" },
-  { id: "biology", name: "Biology", icon: "🧬" },
-  { id: "chemistry", name: "Chemistry", icon: "🧪" },
-]
-
-const DEFAULT_PLANS = [
-  { id: "free", name: "Free", price: 0, level: 0 },
-  { id: "basic", name: "Basic", price: 6000, level: 1 },
-  { id: "standard", name: "Standard", price: 15000, level: 2 },
-  { id: "premium", name: "Premium", price: 25000, level: 3 },
-]
-
+// Props interface based on DB Tables
 interface SignupWizardProps {
-    subjects?: typeof DEFAULT_SUBJECTS
-    plans?: typeof DEFAULT_PLANS
+    subjects: Tables<'subjects'>[]
+    plans: Tables<'plans'>[]
 }
 
-export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLANS }: SignupWizardProps) {
+export function SignupWizard({ subjects = [], plans = [] }: SignupWizardProps) {
   const [step, setStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
@@ -76,11 +64,22 @@ export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLAN
     const res = await createFullStudentAccount(data)
     
     if (res?.error) {
-      alert(res.error) // TODO: Replace with Toast
+      toast.error("Registration Failed", {
+        description: res.error,
+        className: "bg-red-50 text-red-600 border-red-200"
+      })
       setIsSubmitting(false)
     } else {
+      toast.success("Account Created!", {
+        description: "Redirecting to your dashboard..."
+      })
       router.push("/dashboard/student")
     }
+  }
+
+  // Safety: If data fails to load from server
+  if (subjects.length === 0 || plans.length === 0) {
+      return <div className="text-center p-8 text-muted-foreground">Loading enrollment options...</div>
   }
 
   return (
@@ -154,7 +153,7 @@ export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLAN
 
               <div className="grid grid-cols-2 gap-4">
                 {subjects.map((sub) => {
-                  const isSelected = selectedSubjects.includes(sub.id)
+                  const isSelected = selectedSubjects.includes(sub.slug) // Use Slug for ID tracking
                   return (
                     <div 
                         key={sub.id}
@@ -164,13 +163,14 @@ export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLAN
                         )}
                         onClick={() => {
                             const current = form.getValues("subjects")
-                            const update = current.includes(sub.id)
-                                ? current.filter(id => id !== sub.id)
-                                : [...current, sub.id]
+                            const update = current.includes(sub.slug)
+                                ? current.filter(s => s !== sub.slug)
+                                : [...current, sub.slug]
                             setValue("subjects", update, { shouldValidate: true })
                         }}
                     >
-                        <span className="text-2xl">{sub.icon}</span>
+                        {/* Placeholder Icon if no image in DB */}
+                        <span className="text-2xl">{sub.image_url || "📚"}</span>
                         <span className="font-semibold text-brand-navy">{sub.name}</span>
                         {isSelected && <CheckCircle className="ml-auto w-5 h-5 text-brand-teal" />}
                     </div>
@@ -210,7 +210,7 @@ export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLAN
                         >
                             <div>
                                 <div className="font-bold text-lg text-brand-navy">{plan.name}</div>
-                                <div className="text-gray-500 text-sm">Level {plan.level} Access</div>
+                                <div className="text-gray-500 text-sm">Level {plan.hierarchy_level} Access</div>
                             </div>
                             <div className="font-bold text-brand-teal">
                                 {plan.price === 0 ? "Free" : `KES ${plan.price.toLocaleString()}`}
@@ -284,7 +284,6 @@ export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLAN
         {/* NAVIGATION BUTTONS */}
         <div className="flex justify-between mt-8 pt-4 border-t">
             {step > 1 ? (
-                /* FIX: Removed backslash from variant="outline" */
                 <Button type="button" variant="outline" onClick={prevStep}>Back</Button>
             ) : (
                 <div /> /* Spacer */

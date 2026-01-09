@@ -1,14 +1,20 @@
 import { createClient } from "@/lib/supabase/server"
 import { cache } from "react"
+// 1. Import the generated types helper
+import { Tables } from "@/types/supabase"
 
-// Cached function to prevent duplicate DB calls in the same request
+// 2. Define the joined type matching your .select() query
+export type StudentSubscription = Tables<'subscriptions'> & {
+    subjects: Pick<Tables<'subjects'>, 'id' | 'name' | 'slug' | 'image_url'>
+    plans: Pick<Tables<'plans'>, 'id' | 'name' | 'hierarchy_level'>
+}
+
 export const getStudentProfile = cache(async () => {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   
   if (!user) return null
 
-  // Fetch Profile
   const { data: profile } = await supabase
     .from("profiles")
     .select("*")
@@ -24,7 +30,7 @@ export const getStudentSubscriptions = cache(async () => {
   
   if (!user) return []
 
-  // Fetch Subscriptions + Subject Details + Plan Details
+  // 3. Use .returns<StudentSubscription[]>() to enforce the type on the response
   const { data: subs } = await supabase
     .from("subscriptions")
     .select(`
@@ -34,21 +40,16 @@ export const getStudentSubscriptions = cache(async () => {
     `)
     .eq("user_id", user.id)
     .eq("status", "active")
+    .returns<StudentSubscription[]>() 
 
   return subs || []
 })
 
-export const getRecentMaterials = cache(async (subscriptions: any[]) => {
-    // This is the "Smart" logic. 
-    // We only fetch materials where the user has an active sub AND meets the plan level.
+// 4. Use the specific type instead of 'any[]'
+export const getRecentMaterials = cache(async (subscriptions: StudentSubscription[]) => {
     if (!subscriptions.length) return []
     
     const supabase = await createClient()
-    
-    // We build a list of "Authorized Conditions"
-    // e.g., (subject_id = Math AND level <= 3) OR (subject_id = Bio AND level <= 0)
-    // For simplicity in SQL, we'll fetch materials for the enrolled subjects 
-    // and filter in memory (or use complex RLS which we already set up!)
     
     const subjectIds = subscriptions.map(s => s.subject_id)
     
