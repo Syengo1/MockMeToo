@@ -4,10 +4,22 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { ArrowRight, Star, Clock, FileText, Video } from "lucide-react"
+import { Database } from "@/types/supabase"
+
+// Type Definitions for better safety
+type SubscriptionWithRelations = Database['public']['Tables']['subscriptions']['Row'] & {
+    subjects: Database['public']['Tables']['subjects']['Row'] | null,
+    plans: Database['public']['Tables']['plans']['Row'] | null
+}
 
 export default async function StudentDashboard() {
-  const profile = await getStudentProfile()
-  const subscriptions = await getStudentSubscriptions()
+  // PERFORMANCE FIX: Parallelize independent fetches
+  const [profile, subscriptions] = await Promise.all([
+    getStudentProfile(),
+    getStudentSubscriptions()
+  ])
+
+  // Fetches dependent on subscriptions
   const materials = await getRecentMaterials(subscriptions)
 
   // Helper to color-code plans
@@ -43,38 +55,44 @@ export default async function StudentDashboard() {
       <section>
         <h2 className="text-xl font-semibold text-brand-navy mb-4">Your Active Plans</h2>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {subscriptions.map((sub: any) => (
-                <Card key={sub.id} className="border-t-4 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-                    {/* Color bar based on plan level */}
-                    <div className={`absolute top-0 left-0 w-full h-1 ${getPlanColor(sub.plans.hierarchy_level)}`} />
-                    
-                    <CardHeader className="pb-2">
-                        <div className="flex justify-between items-start">
-                            <Badge variant="outline" className="mb-2 uppercase text-[10px] tracking-wider">
-                                {sub.subjects.name}
-                            </Badge>
-                            {sub.plans.hierarchy_level === 3 && (
-                                <Star className="h-4 w-4 text-brand-yellow fill-brand-yellow" />
-                            )}
-                        </div>
-                        <CardTitle className="text-2xl font-bold text-brand-navy">
-                            {sub.plans.name}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-xs text-muted-foreground mb-4">
-                            {sub.plans.id === 'free' 
-                                ? "Limited access active." 
-                                : "Full access enabled."}
-                        </p>
-                        <Button asChild size="sm" className="w-full bg-brand-navy/5 text-brand-navy hover:bg-brand-navy hover:text-white">
-                            <Link href={`/dashboard/student/subject/${sub.subjects.slug}`}>
-                                Go to Class <ArrowRight className="ml-2 h-4 w-4" />
-                            </Link>
-                        </Button>
-                    </CardContent>
-                </Card>
-            ))}
+            {/* Cast to typed array to avoid 'any' errors */}
+            {(subscriptions as unknown as SubscriptionWithRelations[]).map((sub) => {
+                // Safety check for relations
+                if (!sub.plans || !sub.subjects) return null;
+
+                return (
+                    <Card key={sub.id} className="border-t-4 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                        {/* Color bar based on plan level */}
+                        <div className={`absolute top-0 left-0 w-full h-1 ${getPlanColor(sub.plans.hierarchy_level)}`} />
+                        
+                        <CardHeader className="pb-2">
+                            <div className="flex justify-between items-start">
+                                <Badge variant="outline" className="mb-2 uppercase text-[10px] tracking-wider">
+                                    {sub.subjects.name}
+                                </Badge>
+                                {sub.plans.hierarchy_level === 3 && (
+                                    <Star className="h-4 w-4 text-brand-yellow fill-brand-yellow" />
+                                )}
+                            </div>
+                            <CardTitle className="text-2xl font-bold text-brand-navy">
+                                {sub.plans.name}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <p className="text-xs text-muted-foreground mb-4">
+                                {sub.plans.id === 'free' 
+                                    ? "Limited access active." 
+                                    : "Full access enabled."}
+                            </p>
+                            <Button asChild size="sm" className="w-full bg-brand-navy/5 text-brand-navy hover:bg-brand-navy hover:text-white">
+                                <Link href={`/dashboard/student/subject/${sub.subjects.slug}`}>
+                                    Go to Class <ArrowRight className="ml-2 h-4 w-4" />
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )
+            })}
             
             {/* "Add Subject" Card */}
             <Card className="border-dashed border-2 flex flex-col items-center justify-center p-6 text-center hover:border-brand-teal transition-colors cursor-pointer bg-gray-50/50">

@@ -37,12 +37,10 @@ export async function signup(formData: FormData) {
     email,
     password,
     options: {
-        // We save the full name immediately to the user metadata
         data: {
             full_name: fullName,
-            role: 'student', // Default role
+            role: 'student', 
         },
-        // For local dev, we might skip email verification, but best to keep it standard
         emailRedirectTo: `${origin}/auth/callback`,
     },
   })
@@ -50,10 +48,6 @@ export async function signup(formData: FormData) {
   if (error) {
     return { error: error.message }
   }
-  
-  // 2. Insert into our public 'profiles' table via the Trigger? 
-  // Ideally, Supabase triggers handle this. 
-  // But for now, let's trust the trigger we will set up in Step 10.
   
   return { success: true, message: 'Check your email to verify your account.' }
 }
@@ -90,11 +84,37 @@ export async function createFullStudentAccount(data: SignupFormData) {
 
   const userId = authData.user.id
 
-  // 3. Create Subscriptions
-  // Note: In a real app, we would query the 'subjects' table to get real UUIDs.
-  // For now, we are creating the subscription entries.
-  
-  // We need to fetch the Subject IDs based on the slugs (math, physics, etc.)
+  // 3. CRITICAL: Wait for Trigger to create Profile (Race Condition Fix)
+  // We poll the database for up to 2.5 seconds to ensure the profile exists
+  // before we try to link a subscription to it.
+  let profileExists = false
+  for (let i = 0; i < 5; i++) {
+    const { data: profile } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', userId)
+        .single()
+    
+    if (profile) {
+        profileExists = true
+        break
+    }
+    // Wait 500ms before retrying
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+
+  // Fallback: If trigger failed, insert manually to save the signup
+  if (!profileExists) {
+      await supabase.from('profiles').insert({
+          id: userId,
+          email: email,
+          full_name: fullName,
+          role: 'student'
+      })
+  }
+
+  // 4. Create Subscriptions
+  // Fetch Subject IDs based on the slugs
   const { data: subjectRows } = await supabase
     .from('subjects')
     .select('id, slug')
@@ -104,6 +124,12 @@ export async function createFullStudentAccount(data: SignupFormData) {
       return { error: "Could not find selected subjects." }
   }
 
+  // TODO: INTEGRATION POINT - PAYMENT GATEWAY
+  // 1. If planId != 'free', create Payment Intent (Stripe/Mpesa)
+  // 2. Insert subscription with status: 'incomplete'
+  // 3. Return payment URL to frontend.
+  // For now, we assume success:
+  
   const subscriptionsToInsert = subjectRows.map((subject) => ({
     user_id: userId,
     plan_id: planId,
@@ -117,8 +143,6 @@ export async function createFullStudentAccount(data: SignupFormData) {
 
   if (subError) {
     console.error("Subscription Error:", subError)
-    // We don't fail the whole signup here, but we log it.
-    // In production, you'd want to rollback or retry.
     return { error: "Account created but subscription failed. Please contact support." }
   }
 

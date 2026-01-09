@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { completeSignupSchema, SignupFormData } from "@/lib/validators/signup"
-import { createFullStudentAccount } from "@/app/(auth)/actions" // The action we made
+import { createFullStudentAccount } from "@/app/(auth)/actions"
 import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
@@ -15,24 +15,29 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { Loader2, CheckCircle, Book, CreditCard } from "lucide-react"
+import { Loader2, CheckCircle, CreditCard } from "lucide-react"
 
-// MOCK DATA for Options (In real app, fetch from DB)
-const SUBJECTS = [
+// FALLBACK DATA (Used if no props are provided)
+const DEFAULT_SUBJECTS = [
   { id: "math", name: "Mathematics", icon: "📐" },
   { id: "physics", name: "Physics", icon: "⚡" },
   { id: "biology", name: "Biology", icon: "🧬" },
   { id: "chemistry", name: "Chemistry", icon: "🧪" },
 ]
 
-const PLANS = [
+const DEFAULT_PLANS = [
   { id: "free", name: "Free", price: 0, level: 0 },
   { id: "basic", name: "Basic", price: 6000, level: 1 },
   { id: "standard", name: "Standard", price: 15000, level: 2 },
   { id: "premium", name: "Premium", price: 25000, level: 3 },
 ]
 
-export function SignupWizard() {
+interface SignupWizardProps {
+    subjects?: typeof DEFAULT_SUBJECTS
+    plans?: typeof DEFAULT_PLANS
+}
+
+export function SignupWizard({ subjects = DEFAULT_SUBJECTS, plans = DEFAULT_PLANS }: SignupWizardProps) {
   const [step, setStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
@@ -49,20 +54,17 @@ export function SignupWizard() {
 
   const { register, watch, setValue, formState: { errors }, trigger } = form
   
-  // Watch values for dynamic UI updates
   const selectedSubjects = watch("subjects")
   const selectedPlanId = watch("planId")
-  const selectedPlan = PLANS.find(p => p.id === selectedPlanId)
+  const selectedPlan = plans.find(p => p.id === selectedPlanId)
   
-  // Dynamic Pricing Calculation
   const totalPrice = (selectedPlan?.price || 0) * selectedSubjects.length
 
-  // Step Navigation Logic
   const nextStep = async () => {
     let valid = false
     if (step === 1) valid = await trigger(["fullName", "email", "password"])
     if (step === 2) valid = await trigger("subjects")
-    if (step === 3) valid = await trigger("planId") // Checks the "Free Plan" constraint
+    if (step === 3) valid = await trigger("planId")
     
     if (valid) setStep(s => s + 1)
   }
@@ -71,13 +73,10 @@ export function SignupWizard() {
 
   const onSubmit = async (data: SignupFormData) => {
     setIsSubmitting(true)
-    // 1. Need to map subject slugs to UUIDs here ideally, but for demo we pass slugs
-    // In production, fetch the subject UUIDs in a useEffect first.
-    
     const res = await createFullStudentAccount(data)
     
     if (res?.error) {
-      alert(res.error) // Replace with Toast
+      alert(res.error) // TODO: Replace with Toast
       setIsSubmitting(false)
     } else {
       router.push("/dashboard/student")
@@ -154,7 +153,7 @@ export function SignupWizard() {
               <p className="text-gray-500">Select the subjects you want to enroll in.</p>
 
               <div className="grid grid-cols-2 gap-4">
-                {SUBJECTS.map((sub) => {
+                {subjects.map((sub) => {
                   const isSelected = selectedSubjects.includes(sub.id)
                   return (
                     <div 
@@ -199,7 +198,7 @@ export function SignupWizard() {
                 defaultValue={selectedPlanId}
                 className="grid grid-cols-1 gap-4"
               >
-                {PLANS.map((plan) => (
+                {plans.map((plan) => (
                     <div key={plan.id}>
                         <RadioGroupItem value={plan.id} id={plan.id} className="peer sr-only" />
                         <Label
@@ -285,6 +284,7 @@ export function SignupWizard() {
         {/* NAVIGATION BUTTONS */}
         <div className="flex justify-between mt-8 pt-4 border-t">
             {step > 1 ? (
+                /* FIX: Removed backslash from variant="outline" */
                 <Button type="button" variant="outline" onClick={prevStep}>Back</Button>
             ) : (
                 <div /> /* Spacer */
