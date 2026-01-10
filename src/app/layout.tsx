@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google"; // Close match to Neue Montreal
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
+import { SiteHeader } from "@/components/layout/SiteHeader"
+import { ThemeProvider } from "@/components/providers/theme-provider"
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner"
 
@@ -24,32 +26,24 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={cn(
-          "min-h-screen bg-background font-sans antialiased",
-          fontSans.variable
-        )}
-      >
-        <div className="relative flex min-h-screen flex-col">
-          {/* The Smart Navbar sits at the top */}
-          <Navbar />
-          
-          {/* Main Content Area */}
-          <main className="flex-1">
-            {children}
-          </main>
-          
-          {/* Simple Footer (Placeholder for now) */}
-          <footer className="border-t py-6 md:py-0">
-            <div className="container flex flex-col items-center justify-between gap-4 md:h-24 md:flex-row">
-              <p className="text-center text-sm leading-loose text-muted-foreground md:text-left">
-                © 2026 MockMe Inc. All rights reserved.
-              </p>
+      <body className={cn("min-h-screen bg-background font-sans antialiased", fontSans.variable)}>
+        {/* Wrap in ThemeProvider if using next-themes */}
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+            
+            <div className="relative flex min-h-screen flex-col pb-16 md:pb-0"> 
+               {/* ^^^ PADDING BOTTOM ADDED (pb-16) for Mobile so content isn't hidden behind the bottom nav */}
+               
+               {/* The Smart Header */}
+               <SiteHeader />
+               
+               <main className="flex-1">
+                 {children}
+               </main>
             </div>
-          </footer>
-        </div>
-
-        <Toaster position="top-center" richColors />
+            
+            <Toaster position="top-center" richColors />
+            
+        </ThemeProvider>
       </body>
     </html>
   );

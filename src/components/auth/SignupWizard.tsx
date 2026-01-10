@@ -36,6 +36,7 @@ export function SignupWizard({ subjects = [], plans = [] }: SignupWizardProps) {
       subjects: [],
       planId: "basic",
       paymentMethod: "mpesa",
+      terms: false,
     },
     mode: "onChange",
   })
@@ -73,7 +74,7 @@ export function SignupWizard({ subjects = [], plans = [] }: SignupWizardProps) {
       toast.success("Account Created!", {
         description: "Redirecting to your dashboard..."
       })
-      router.push("/dashboard/student")
+      router.push("/student")
     }
   }
 

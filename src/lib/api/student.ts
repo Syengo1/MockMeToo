@@ -1,13 +1,20 @@
 import { createClient } from "@/lib/supabase/server"
 import { cache } from "react"
-// 1. Import the generated types helper
-import { Tables } from "@/types/supabase"
+import { QueryData, SupabaseClient } from "@supabase/supabase-js"
+import { Database } from "@/types/supabase"
 
-// 2. Define the joined type matching your .select() query
-export type StudentSubscription = Tables<'subscriptions'> & {
-    subjects: Pick<Tables<'subjects'>, 'id' | 'name' | 'slug' | 'image_url'>
-    plans: Pick<Tables<'plans'>, 'id' | 'name' | 'hierarchy_level'>
-}
+// 1. FIX: Type the client with <Database> so TypeScript knows the schema
+const subscriptionsQuery = (client: SupabaseClient<Database>) => 
+  client
+    .from("subscriptions")
+    .select(`
+      *,
+      subjects ( id, name, slug, image_url ),
+      plans ( id, name, hierarchy_level )
+    `)
+
+// 2. Now QueryData can correctly infer the type from the query builder
+export type StudentSubscription = QueryData<ReturnType<typeof subscriptionsQuery>>[number]
 
 export const getStudentProfile = cache(async () => {
   const supabase = await createClient()
@@ -30,27 +37,18 @@ export const getStudentSubscriptions = cache(async () => {
   
   if (!user) return []
 
-  // 3. Use .returns<StudentSubscription[]>() to enforce the type on the response
-  const { data: subs } = await supabase
-    .from("subscriptions")
-    .select(`
-      *,
-      subjects ( id, name, slug, image_url ),
-      plans ( id, name, hierarchy_level )
-    `)
+  // 3. Pass the typed client to the query generator
+  const { data: subs } = await subscriptionsQuery(supabase)
     .eq("user_id", user.id)
     .eq("status", "active")
-    .returns<StudentSubscription[]>() 
 
   return subs || []
 })
 
-// 4. Use the specific type instead of 'any[]'
 export const getRecentMaterials = cache(async (subscriptions: StudentSubscription[]) => {
     if (!subscriptions.length) return []
     
     const supabase = await createClient()
-    
     const subjectIds = subscriptions.map(s => s.subject_id)
     
     const { data: materials } = await supabase
