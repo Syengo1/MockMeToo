@@ -1,13 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 
-// 1. MUST export a function named 'middleware'
 export async function middleware(request: NextRequest) {
-  // Initialize Supabase & Refresh Session
-  // This updates the cookie so the client stays logged in
+  // 1. Initialize Supabase & Refresh Session
   const { user, response } = await updateSession(request)
 
-  // 2. Define Protected Paths
   const path = request.nextUrl.pathname
   
   // --- 🟢 EXCEPTION: ALLOW TEACHER SIGNUP ---
@@ -17,9 +14,9 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  // 2. Define Protected Paths
   const isStudentRoute = path.startsWith('/student')
-  // We treat any other path starting with /teacher as protected
-  const isTeacherRoute = path.startsWith('/teacher')
+  const isTeacherRoute = path.startsWith('/teacher') || path.startsWith('/dashboard/teacher')
 
   // --- LOGIC GATE 1: UNAUTHORIZED USERS (Not Logged In) ---
   if (!user) {
@@ -41,7 +38,6 @@ export async function middleware(request: NextRequest) {
 
   // --- LOGIC GATE 2: AUTHORIZED USERS (Logged In) ---
   if (user) {
-    // Get Role from Metadata (Fastest check)
     const userRole = user.user_metadata?.role || 'student'
 
     // C. Student trying to access Teacher Area -> Sarcastic Dashboard
@@ -51,26 +47,13 @@ export async function middleware(request: NextRequest) {
       url.searchParams.set('reason', 'student_creeping')
       return NextResponse.redirect(url)
     }
-    
-    // (Optional) D. Teacher trying to access Student Area?
-    // We allow this by default (teachers can view student content).
   }
 
   return response
 }
 
-// 3. Configuration: Only run middleware on these paths
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - / (landing page - open to all)
-     * - /auth (login/signup pages - open to all)
-     * - /access-denied (allow the error page itself)
-     */
     '/((?!_next/static|_next/image|favicon.ico|auth|login|signup|pricing|access-denied|$).*)',
   ],
 }

@@ -16,7 +16,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  // 1. INITIALIZE SUPABASE (This captures your Cookies/Session)
+  // 1. INITIALIZE SUPABASE
   const supabase = await createClient()
 
   // 2. CHECK AUTHENTICATION
@@ -26,24 +26,42 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
-  // 3. CHECK PROFILE (Direct, Authenticated Fetch)
-  // We use the 'supabase' client we just created. 
-  // This passes your Session ID to the database, allowing RLS to pass.
-  const { data: profile } = await supabase
+  // 3. CHECK PROFILE (With Self-Healing Logic)
+  // We fetch directly to ensure we use the active session
+  let { data: profile } = await supabase
     .from('profiles')
     .select('*')
     .eq('id', user.id)
     .single()
 
+  // --- SELF-HEALING BLOCK ---
+  // If the profile is missing (due to a signup glitch), we create it now.
   if (!profile) {
-    // If you are logged in but have no profile row, something is broken.
-    // We sign out to prevent the infinite loop.
-    await supabase.auth.signOut()
-    redirect('/login?error=missing_profile_data')
+    console.log("⚠️ Profile missing for user:", user.id, "Attempting self-heal...")
+    
+    const { data: newProfile, error } = await supabase
+      .from('profiles')
+      .insert({
+        id: user.id,
+        email: user.email,
+        full_name: user.user_metadata?.full_name || 'New User',
+        role: user.user_metadata?.role || 'student', 
+      })
+      .select()
+      .single()
+
+    if (error || !newProfile) {
+      console.error("❌ Self-heal failed:", error)
+      await supabase.auth.signOut()
+      redirect('/login?error=missing_profile_data')
+    }
+
+    profile = newProfile
   }
+  // ---------------------------
 
   // 4. ROLE DETERMINATION
-  const userRole = profile.role?.toLowerCase() || 'student'
+  const userRole = profile?.role?.toLowerCase() || 'student'
   const isTeacher = userRole === 'teacher' || userRole === 'admin' 
 
   return (
@@ -54,7 +72,7 @@ export default async function DashboardLayout({
 
       {/* SECTION B: TABLET HEADER */}
       <div className="hidden md:block lg:hidden fixed top-0 w-full z-40">
-         {isTeacher ? <TeacherTabletHeader /> : <TabletHeader />}\
+         {isTeacher ? <TeacherTabletHeader /> : <TabletHeader />}
       </div>
 
       {/* SECTION C: MAIN CONTENT AREA */}
@@ -75,7 +93,6 @@ export default async function DashboardLayout({
             lg:pb-0   
         "
       >
-        {/* Modern Max Width (Tailwind v4) */}
         <div className="h-full p-4 md:p-6 lg:p-8 max-w-400 mx-auto">
             {children}
         </div>
