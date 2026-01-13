@@ -1,10 +1,10 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { createClient as createAdminClient } from '@supabase/supabase-js'
+// CHANGE 1: Import the shared helper instead of the raw package
+import { createAdminClient } from '@/lib/supabase/admin' 
 import { z } from "zod"
 
-// 1. Validation Schema
 const teacherSignupSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
   email: z.string().email("Invalid email address"),
@@ -24,59 +24,46 @@ export async function createTeacherAccount(data: unknown) {
   const { email, password, fullName, subjects } = result.data
   const supabase = await createClient()
 
-  // 2. CREATE AUTH USER (Standard Client)
-  // This triggers the 'handle_new_user' DB function which creates the Profile row
+  // 2. CREATE AUTH USER
+  // This triggers the database to create the profile via 'handle_new_user'
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { 
-        full_name: fullName, 
+        full_name: fullName,
         role: 'teacher',
-        // We still keep this as a backup/quick-read, but it's no longer the source of truth
-        assigned_subjects: subjects 
-      },
-    },
+      }
+    }
   })
 
-  if (authError || !authData.user) {
-    return { error: authError?.message || "Account creation failed" }
+  if (authError) {
+    return { error: authError.message }
   }
 
-  const newTeacherId = authData.user.id
+  if (!authData.user) {
+    return { error: "Signup failed. Please try again." }
+  }
 
-  // 3. ASSIGN SUBJECTS (Service Role Client)
-  // We use the Service Role key to bypass RLS because the new teacher 
-  // doesn't have permission to write to 'teacher_subjects' yet.
-  
+  // 3. ASSIGN SUBJECTS (Using Admin Privileges)
   try {
-    const adminClient = createAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false
-        }
-      }
-    )
+    // CHANGE 2: Use the shared function. Cleaner and reuses config.
+    const adminClient = createAdminClient()
 
-    // A. Resolve Subject Slugs (e.g., 'math') to UUIDs
+    // A. Resolve Subject Slugs to UUIDs
     const { data: subjectRows, error: subjectError } = await adminClient
       .from('subjects')
       .select('id, slug')
-      .in('slug', subjects) // 'subjects' is the array of strings from the form
+      .in('slug', subjects)
 
-    if (subjectError || !subjectRows) {
+    if (subjectError || !subjectRows || subjectRows.length === 0) {
       console.error("Subject Lookup Error:", subjectError)
-      // We don't fail the whole signup, but we log it. 
-      // The user exists, but subjects need manual fixing if this fails.
-      return { success: true, warning: "Account created, but subject assignment failed." }
+      return { success: true, warning: "Account created, but subjects were not assigned (Invalid subjects)." }
     }
 
-    // B. Prepare Rows for Insertion
+    // B. Prepare Rows
     const assignments = subjectRows.map(subject => ({
-      teacher_id: newTeacherId,
+      teacher_id: authData.user!.id, // Use the new user's ID
       subject_id: subject.id
     }))
 
@@ -92,8 +79,7 @@ export async function createTeacherAccount(data: unknown) {
 
   } catch (err) {
     console.error("Critical Admin Error:", err)
-    // Return success because the Account WAS created, preventing the user from trying again and getting "Email already exists"
-    return { success: true, warning: "System error during setup." }
+    return { success: true, warning: "Account created, but system error prevented subject assignment." }
   }
 
   return { success: true }
