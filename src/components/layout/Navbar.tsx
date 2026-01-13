@@ -27,8 +27,8 @@ export function Navbar({ user }: NavbarProps) {
   const pathname = usePathname()
 
   // 1. Intelligent Dashboard Routing
-  // If user is a teacher, link to /dashboard/teacher. Else /student.
-  const dashboardLink = user?.role === 'teacher' ? '/dashboard/teacher' : '/student'
+  // If user is a teacher, link to /teacher. Else /student.
+  const dashboardLink = user?.role === 'teacher' ? '/teacher' : '/student'
 
   // 2. Navigation Config
   const links = [

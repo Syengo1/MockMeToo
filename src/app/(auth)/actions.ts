@@ -42,7 +42,7 @@ export async function login(formData: FormData) {
     case 'teacher':
       redirect('/teacher')
     case 'admin':
-      redirect('/dashboard/admin') // Future-proofing
+      redirect('/admin') // Future-proofing
     case 'student':
     default:
       redirect('/student')

@@ -1,11 +1,12 @@
-import { getStudentProfile } from "@/lib/api/student" // Assuming this helper fetches profile & role
+import { redirect } from "next/navigation"
+import { createClient } from "@/lib/supabase/server"
 
-// Student Navs
+// Student Components
 import { DesktopSidebar } from "@/components/layout/dashboard/DesktopSidebar"
 import { MobileBottomNav } from "@/components/layout/dashboard/MobileBottomNav"
 import { TabletHeader } from "@/components/layout/dashboard/TabletHeader"
 
-// Teacher Navs
+// Teacher Components
 import { TeacherSidebar } from "@/components/layout/dashboard/TeacherSidebar"
 import { TeacherMobileNav } from "@/components/layout/dashboard/TeacherMobileNav"
 import { TeacherTabletHeader } from "@/components/layout/dashboard/TeacherTabletHeader"
@@ -15,33 +16,76 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  // 1. Fetch Profile to Determine Role
-  // (In a real app, ensure getStudentProfile handles nulls/redirects safely)
-  const profile = await getStudentProfile()
-  const isTeacher = profile?.role === 'teacher'
+  // 1. INITIALIZE SUPABASE (This captures your Cookies/Session)
+  const supabase = await createClient()
+
+  // 2. CHECK AUTHENTICATION
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect('/login')
+  }
+
+  // 3. CHECK PROFILE (Direct, Authenticated Fetch)
+  // We use the 'supabase' client we just created. 
+  // This passes your Session ID to the database, allowing RLS to pass.
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  if (!profile) {
+    // If you are logged in but have no profile row, something is broken.
+    // We sign out to prevent the infinite loop.
+    await supabase.auth.signOut()
+    redirect('/login?error=missing_profile_data')
+  }
+
+  // 4. ROLE DETERMINATION
+  const userRole = profile.role?.toLowerCase() || 'student'
+  const isTeacher = userRole === 'teacher' || userRole === 'admin' 
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen w-full bg-background transition-colors duration-300">
       
-      {/* 1. DESKTOP SIDEBAR (Left) */}
-      {/* Logic: Render Teacher Sidebar OR Student Sidebar */}
+      {/* SECTION A: DESKTOP SIDEBAR */}
       {isTeacher ? <TeacherSidebar /> : <DesktopSidebar />}
 
-      {/* 2. TABLET HEADER (Top Sticky) - Hidden on Desktop & Mobile */}
+      {/* SECTION B: TABLET HEADER */}
       <div className="hidden md:block lg:hidden fixed top-0 w-full z-40">
-         {isTeacher ? <TeacherTabletHeader /> : <TabletHeader />}
+         {isTeacher ? <TeacherTabletHeader /> : <TabletHeader />}\
       </div>
 
-      {/* 3. MAIN CONTENT AREA */}
-      {/* Logic: Both roles need the same spacing, but tablet header height is consistent */}
-      <main className="flex-1 lg:ml-64 pb-20 lg:pb-0 w-full pt-16 lg:pt-0">
-        {children}
+      {/* SECTION C: MAIN CONTENT AREA */}
+      <main 
+        className="
+            flex-1 
+            w-full 
+            min-h-screen 
+            transition-all 
+            duration-300 
+            ease-in-out
+            pb-24     /* Mobile Bottom Nav space */
+            pt-0      
+            md:pt-20  /* Tablet Header space */
+            md:pb-10  
+            lg:pl-64  /* Desktop Sidebar space */
+            lg:pt-0   
+            lg:pb-0   
+        "
+      >
+        {/* Modern Max Width (Tailwind v4) */}
+        <div className="h-full p-4 md:p-6 lg:p-8 max-w-400 mx-auto">
+            {children}
+        </div>
       </main>
 
-      {/* 4. MOBILE BOTTOM NAV (Bottom Fixed) - Visible only on mobile */}
+      {/* SECTION D: MOBILE BOTTOM NAV */}
       <div className="md:hidden">
         {isTeacher ? <TeacherMobileNav /> : <MobileBottomNav />}
       </div>
+
     </div>
   )
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google"; // Close match to Neue Montreal
-import "./globals.css";
-import { Navbar } from "@/components/layout/Navbar";
+import "./globals.css";;
 import { SiteHeader } from "@/components/layout/SiteHeader"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { cn } from "@/lib/utils";

@@ -2,48 +2,124 @@
 
 @plugin "tailwindcss-animate";
 
-@theme {
-  /* 1. MOCKME BRAND COLORS (OKLCH or Hex) */
-  /* We define these directly in the theme block */
+@variant dark (&:where(.dark, .dark *));
+
+/* 1. DEFINE DYNAMIC VARIABLES */
+:root {
+  /* Light Mode Defaults */
+  --background: #ffffff;
+  --foreground: #37416f; /* Brand Navy */
   
+  --primary: #37416f;    /* Brand Navy */
+  --primary-foreground: #ffffff;
+
+  --secondary: #34b09e;  /* Brand Teal */
+  --secondary-foreground: #ffffff;
+
+  --accent: #ffcc17;     /* Brand Yellow */
+  --accent-foreground: #37416f;
+
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #37416f;
+  
+  --radius: 0.5rem;
+}
+
+/* Dark Mode Overrides */
+.dark {
+  --background: #0f172a; /* Deep Navy/Slate */
+  --foreground: #f8fafc; /* Off-white */
+
+  --primary: #34b09e;    /* Teal becomes Primary in dark mode for visibility */
+  --primary-foreground: #ffffff;
+
+  --secondary: #37416f;  /* Navy becomes Secondary */
+  --secondary-foreground: #ffffff;
+
+  --accent: #ffcc17;     /* Yellow remains accent */
+  --accent-foreground: #0f172a;
+  
+  --border: #1e293b;
+  --input: #1e293b;
+  --ring: #34b09e;
+}
+
+/* 2. MAP TAILWIND TO THOSE VARIABLES */
+@theme {
+  /* Brand Constants (Static) */
   --color-brand-yellow: #ffcc17; 
   --color-brand-navy: #37416f;   
   --color-brand-teal: #34b09e;    
   --color-brand-purple: #8c52ff; 
 
-  /* 2. SYSTEM MAPPING (Shadcn/UI & Semantic usage) */
-  --color-background: #ffffff;
-  --color-foreground: #37416f; /* Navy text */
+  /* Semantic System (Dynamic) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
 
-  --color-primary: #37416f;    /* Navy */
-  --color-primary-foreground: #ffffff;
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
 
-  --color-secondary: #34b09e;  /* Teal */
-  --color-secondary-foreground: #ffffff;
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
 
-  --color-accent: #ffcc17;     /* Yellow */
-  --color-accent-foreground: #37416f;
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--accent-foreground);
 
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #ffffff;
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
 
-  --color-border: #e2e8f0;
-  --color-input: #e2e8f0;
-  --color-ring: #37416f;
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-  /* 3. SETTINGS */
-  --radius-sm: 0.3rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.8rem;
+  --radius-sm: calc(var(--radius) - 0.2rem);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 0.2rem);
 }
 
-/* 4. UTILITY OVERRIDES */
-/* Since Shadcn uses CSS variables like --primary, we map them back for dark mode or specific components if needed */
+@layer base {
+  /* 1. Firefox Standard */
+  * {
+    scrollbar-width: thin; /* Makes it slim */
+    scrollbar-color: var(--color-border) transparent;
+  }
 
-:root {
-  /* shadcn-ui requires these specific var names for its internal logic */
-  --background: 0 0% 100%;
-  --foreground: 229 34% 33%;
-  /* ... mapping other HSL values if strictly using HSL-based shadcn components, 
-     but v4 often handles hex colors directly in the @theme block above. */
+  /* 2. Webkit (Chrome, Edge, Safari) */
+  ::-webkit-scrollbar {
+    width: 6px;  /* Minimalist Width */
+    height: 6px; /* Minimalist Height (for horizontal) */
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent; /* "Floating" effect */
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1; /* Slate-300 (Subtle Grey) */
+    border-radius: 9999px;     /* Pill shape */
+    
+    /* This border trick creates padding around the scrollbar 
+       so it looks like it's floating inside the track */
+    border: 2px solid transparent;
+    background-clip: content-box;
+    transition: background-color 0.3s ease;
+  }
+
+  /* 3. Hover State (Brand Interaction) */
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-brand-navy); /* Brand Navy on interaction */
+    border: 0px solid transparent; /* Expands slightly on hover */
+  }
+  
+  /* 4. Dark Mode Adaptation */
+  .dark ::-webkit-scrollbar-thumb {
+    background-color: #334155; /* Slate-700 for dark mode */
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-brand-teal); /* Brand Teal on hover in dark mode */
+  }
 }
